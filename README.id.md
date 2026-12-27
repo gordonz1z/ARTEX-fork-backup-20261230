@@ -16,6 +16,8 @@ dan setiap temuan tetap terikat pada aset dan lalu lintas HTTP yang membuktikann
 [![Go](https://img.shields.io/github/go-mod/go-version/BaaRai/ARTEX?color=6b34db)](go.mod)
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/VKyvMTcgXh)
 
+[English](README.md) · [Bahasa Indonesia](README.id.md) · [繁體中文（香港）](README.zh-HK.md)
+
 [Mulai cepat](#mulai-cepat) · [Panduan instalasi](INSTALL.md) · [Tangkapan layar](#tangkapan-layar) · [Cara kerja](#cara-kerja) · [Instalasi](#instalasi) · [Konfigurasi](#konfigurasi) · [Keamanan](SECURITY.md)
 
 [![Join us on Discord](https://img.shields.io/badge/JOIN%20US%20ON-DISCORD-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/VKyvMTcgXh) [![Follow me on X](web/public/x-badge-big.svg)](https://x.com/racem_m3lm)

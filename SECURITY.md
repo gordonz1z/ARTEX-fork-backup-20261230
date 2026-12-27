@@ -1,6 +1,6 @@
 # Security Policy
 
-[English](SECURITY.md) · [日本語](SECURITY.ja.md) · [Русский](SECURITY.ru.md)
+[English](SECURITY.md) · [日本語](SECURITY.ja.md) · [Русский](SECURITY.ru.md) · [繁體中文（香港）](SECURITY.zh-HK.md)
 
 ## Supported Versions
 
