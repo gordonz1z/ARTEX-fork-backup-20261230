@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="web/public/logo.svg" width="84" alt="ARTEX logo" />
+<img src="web/public/logo.svg" width="84" alt="Gordon LLM Agent logo" />
 
-# ARTEX
+# Gordon LLM Agent
 
 **Autonomous penetration testing that keeps its receipts.**
 
@@ -27,11 +27,15 @@ and every finding stays bound to the assets and HTTP traffic that prove it.
 
 ---
 
-ARTEX is a self-hosted, LLM-driven penetration testing platform. It is not a chat wrapper around
+Gordon LLM Agent is a self-hosted, LLM-driven penetration testing platform. It is not a chat wrapper around
 a scanner: a planner splits a goal into intents, workers execute them with real tools, and the
 results are written back into **two linked graphs**: one for what you know about the target, one
 for how the test is progressing. Every finding can carry the captured request and response that
 justify it, and every autonomous action passes through scope rules, approval gates and budgets.
+
+> **Project lineage:** Gordon LLM Agent is a branded derivative of [ARTEX](https://github.com/BaaRai/ARTEX).
+> Commands, environment variables, container names and other compatibility identifiers intentionally
+> retain the ARTEX name.
 
 - **It explores, it doesn't chat.** Goal decomposition, intent dispatch, worker execution and
   write-back form a closed loop that keeps advancing until the goal is proven.

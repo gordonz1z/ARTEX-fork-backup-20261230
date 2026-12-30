@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { brandCopy } from "@/config/brand";
 import { t } from "@/i18n";
 import { api, openSSE } from "@/lib/api";
 import { MOCK } from "@/lib/mock/enabled";
@@ -250,7 +251,7 @@ export default function SharedBrowserPage() {
   // What the view shows before the first frame arrives.
   let placeholder: React.ReactNode;
   if (MOCK) {
-    placeholder = <span>{t("The live browser view needs the ARTEX backend.")}</span>;
+    placeholder = <span>{brandCopy(t("The live browser view needs the ARTEX backend."))}</span>;
   } else if (status.running) {
     placeholder = <span>{t("Waiting for the first frame…")}</span>;
   } else {
@@ -311,8 +312,10 @@ export default function SharedBrowserPage() {
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
           <ShieldAlertIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>
-            {t(
-              "This shared browser is running headless. Interactive logins that need a real browser (MFA, SSO, WebAuthn, anti-automation checks) may fail. Start ARTEX with -shared-browser-headed (env ARTEX_BROWSER_HEADED=true) and a DISPLAY/X server to use headed mode.",
+            {brandCopy(
+              t(
+                "This shared browser is running headless. Interactive logins that need a real browser (MFA, SSO, WebAuthn, anti-automation checks) may fail. Start ARTEX with -shared-browser-headed (env ARTEX_BROWSER_HEADED=true) and a DISPLAY/X server to use headed mode.",
+              ),
             )}
           </span>
         </div>

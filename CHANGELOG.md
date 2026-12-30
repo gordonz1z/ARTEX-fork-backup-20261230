@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-30
+
 ### Added
 
 - **A task mode for isolated labs and benchmarks (`"task_mode": "ctf"`).** The rules that pace ARTEX on a production target cost time on a lab container that nobody else uses. The new opt-in mode works towards the goals like `goal`, with quiet mode and coverage off by default and the goal used as typed. For its task it turns off the one-writer lease per host, the Bash loop stop, the not-found storm, stagnation warnings, `gate_constant` facts, ban cooldowns, the completeness check before the end, the reminder about facts without a finding, and the automatic `reporter` run. Scope, target gate, egress policy, authentication, secret masking and sandbox are the same as in the other modes, and so are the defaults of `goal` and `coverage` tasks. It can be chosen in the task form. See `docs/ctf-mode.md`.
@@ -83,6 +85,8 @@ All notable changes to this project are documented in this file. The format is b
 - **`pip install` of a local path asks, and a compatible release does not.** The install ask rule treated the `~` in `package~=2.31` as a home-directory path, and it only knew `./` and `.\`. `~/`, a bare `~`, `pip install .`, `'.'`, `../sdk`, `subdir/../sdk`, `subdir/./pkg`, `sdk./pkg`, `sdk.\pkg`, `.#egg`, `/tmp/sdk`, `/sdk`, `file://`, a Windows drive, and attached editable forms (`-e./sdk`, `--editable=../sdk`) still ask, including when the path is in single quotes. A version dot (`foo.bar`, `pkg==1.2.3`), a sentence period (`done.`), `--prefix /opt`, `> /dev/null`, and an unrelated command after a shell separator do not. An existing database keeps an operator-edited pattern. A row still holding the v7 seed text is rewritten once by the single install v8 migration (`intercept_default_rules_install_v8`).
 
 ### Changed
+
+- **The product is now Gordon LLM Agent.** The sidebar, sign-in and setup pages, browser title, update notice, chat bridge copy, generated reports and notification test messages use the new product name. The change is display-only: the `ARTEX` login account, environment variables, APIs, containers, packages, storage keys and other compatibility identifiers remain unchanged. Legal attribution to the upstream ARTEX project is preserved.
 
 - **The floor of the planner heartbeat can be lowered.** `plan_heartbeat_seconds` below 600 was raised to 600. `ARTEX_MIN_PLAN_HEARTBEAT_S` sets that floor (default `600`, at least `60`). A task that sets no interval keeps 600.
 

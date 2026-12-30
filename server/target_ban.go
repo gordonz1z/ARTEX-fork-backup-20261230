@@ -21,6 +21,7 @@ import (
 	"github.com/Autumn-27/norma/llm"
 
 	"github.com/Autumn-27/artex/agent"
+	"github.com/Autumn-27/artex/brand"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/llmrec"
@@ -438,7 +439,7 @@ func (e *Engine) banPauseDue(t *Task) (traffic.TargetHealthEvent, string, bool) 
 	if n := len(h.bans) - len(hosts); n > 0 {
 		hosts = append(hosts, fmt.Sprintf("%d more", n))
 	}
-	reason := fmt.Sprintf("Task paused: every target host in play banned this client, %s, and %s. Resume the task when the ban is over: ARTEX then asks each host once and goes on where it stopped.", strings.Join(hosts, ", "), why)
+	reason := fmt.Sprintf("Task paused: every target host in play banned this client, %s, and %s. Resume the task when the ban is over: %s then asks each host once and goes on where it stopped.", strings.Join(hosts, ", "), why, brand.Name)
 	return traffic.TargetHealthEvent{TaskID: t.ID, Host: first.Host, Outage: first.Outage, Ban: traffic.BanPauseDue, Until: first.Until, PlanResets: resets}, reason, true
 }
 

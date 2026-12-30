@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="web/public/logo.svg" width="84" alt="ARTEX logo" />
+<img src="web/public/logo.svg" width="84" alt="Gordon LLM Agent 標誌" />
 
-# ARTEX
+# Gordon LLM Agent
 
 **會保留證據嘅自主滲透測試。**
 
@@ -29,10 +29,13 @@
 
 > 本文件是 [README.md](README.md) 的繁體中文（香港）譯本。如有差異，以英文原文為準。
 
-ARTEX 係一個自架、由 LLM 驅動嘅滲透測試平台。佢唔係 scanner 外面包一層 chat：
+Gordon LLM Agent 係一個自架、由 LLM 驅動嘅滲透測試平台。佢唔係 scanner 外面包一層 chat：
 規劃器會將一個目標拆成多個 intent，workers 會用真實工具執行，然後將結果寫返入
 **兩個互相連結嘅圖**：一個記錄你對目標知道啲乜，另一個記錄測試進展到邊。每個 finding
 都可以帶住證明佢嘅已擷取 request 同 response，而每個自主動作都要經過範圍規則、審批閘門同預算。
+
+> **專案來源：** Gordon LLM Agent 係 [ARTEX](https://github.com/BaaRai/ARTEX) 嘅品牌衍生版本。
+> 為保持相容，指令、環境變數、容器名稱同其他技術識別碼會繼續使用 ARTEX 名稱。
 
 - **佢會探索，唔係齋傾計。** 目標拆解、intent 派發、worker 執行同寫回形成一個封閉循環，
   會持續推進直到目標被證明。

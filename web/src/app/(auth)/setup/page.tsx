@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { APP_CONFIG } from "@/config/app-config";
+import { brandCopy } from "@/config/brand";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
@@ -71,7 +73,13 @@ export default function SetupPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <picture className="contents">
             <source srcSet="/logo.webp" type="image/webp" />
-            <img src="/logo.png" alt="ARTEX" width={160} height={160} className="relative brightness-0 invert" />
+            <img
+              src="/logo.png"
+              alt={APP_CONFIG.name}
+              width={160}
+              height={160}
+              className="relative brightness-0 invert"
+            />
           </picture>
         </div>
       </div>
@@ -88,8 +96,10 @@ export default function SetupPage() {
                 ? t(
                     "The backend or database is temporarily unavailable. To avoid overwriting a password already set on this instance, setup is temporarily closed — restore the service and try again.",
                   )
-                : t(
-                    "First time using ARTEX? Enter the setup token from the server log, then set a login password for the account (at least 12 characters)",
+                : brandCopy(
+                    t(
+                      "First time using ARTEX? Enter the setup token from the server log, then set a login password for the account (at least 12 characters)",
+                    ),
                   )}
             </p>
           </div>

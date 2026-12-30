@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/agent"
+	"github.com/Autumn-27/artex/brand"
 	"github.com/Autumn-27/artex/chatbridge"
 	"github.com/Autumn-27/artex/db"
 )
@@ -261,7 +262,7 @@ func (s *Server) bridgeRelayAnswer(req chatbridge.Request, taskID, answer string
 		fmt.Fprintf(&b, "The main agent of task #%s finished without a text answer.", taskID)
 	case !s.bridgeShareText(s.ctx, req.Kind):
 		// Excerpts are off: say that there is an answer, not what it says.
-		fmt.Fprintf(&b, "The main agent of task #%s answered. Read it in ARTEX.", taskID)
+		fmt.Fprintf(&b, "The main agent of task #%s answered. Read it in %s.", taskID, brand.Name)
 	default:
 		fmt.Fprintf(&b, "Task #%s, main agent:\n\n%s", taskID, chatbridge.SafeText(answer, s.bridgeTaskSecrets(taskID), chatBridgeAnswerRunes))
 	}

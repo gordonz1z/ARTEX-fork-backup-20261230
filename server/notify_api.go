@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Autumn-27/artex/brand"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/notify"
 )
@@ -430,7 +431,7 @@ func notifyTestMessage(baseURL string) notify.Message {
 			Name:      "Test message · channel configuration OK",
 			VulnClass: "Connectivity test",
 			Severity:  "low",
-			Summary:   "This is a test message for an ARTEX notification channel; receiving it means the channel is configured correctly.",
+			Summary:   "This is a test message for a " + brand.Name + " notification channel; receiving it means the channel is configured correctly.",
 			Assets:    []string{"artex.example.com"},
 			DetailURL: baseURL,
 		}},
