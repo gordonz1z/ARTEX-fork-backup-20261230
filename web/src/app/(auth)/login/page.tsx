@@ -103,13 +103,13 @@ export default function LoginPage() {
           <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <picture className="contents">
-            <source srcSet="/logo.webp" type="image/webp" />
+            <source srcSet="/brand/gordon-llm-agent-logo.webp" type="image/webp" />
             <img
-              src="/logo.png"
+              src="/brand/gordon-llm-agent-logo.png"
               alt={APP_CONFIG.name}
               width={160}
               height={160}
-              className="relative brightness-0 invert"
+              className="relative rounded-2xl shadow-lg"
             />
           </picture>
         </div>

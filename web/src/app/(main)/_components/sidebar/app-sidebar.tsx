@@ -65,8 +65,14 @@ function AppSidebarInner(props: React.ComponentProps<typeof Sidebar>) {
               <Link prefetch={false} href="/function/tasks">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <picture className="contents">
-                  <source srcSet="/logo.webp" type="image/webp" />
-                  <img src="/logo.png" alt={APP_CONFIG.name} width={40} height={40} className="shrink-0" />
+                  <source srcSet="/brand/gordon-llm-agent-mark.webp" type="image/webp" />
+                  <img
+                    src="/brand/gordon-llm-agent-mark.png"
+                    alt={APP_CONFIG.name}
+                    width={40}
+                    height={40}
+                    className="shrink-0 rounded-lg"
+                  />
                 </picture>
                 <span className="font-semibold text-base">{APP_CONFIG.name}</span>
               </Link>

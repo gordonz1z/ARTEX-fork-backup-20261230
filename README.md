@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="web/public/logo.svg" width="84" alt="Gordon LLM Agent logo" />
+<img src="web/public/brand/gordon-llm-agent-logo.png" width="84" alt="Gordon LLM Agent logo" />
 
 # Gordon LLM Agent
 
