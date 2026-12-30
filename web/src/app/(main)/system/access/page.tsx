@@ -96,14 +96,17 @@ export default function AccessPage() {
         const refreshed = await api.companyMembers(companyId);
         setMembers(refreshed.members);
       }
+      return true;
     } catch (error) {
       showRequestError(error);
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
   const companyRoles = roles.filter((role) => !role.is_global);
+  const passwordLength = Array.from(newUser.password).length;
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -143,6 +146,13 @@ export default function AccessPage() {
               onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
               autoComplete="new-password"
             />
+            <p
+              className={
+                passwordLength > 0 && passwordLength < 12 ? "text-destructive text-xs" : "text-muted-foreground text-xs"
+              }
+            >
+              At least 12 characters. The temporary password must be changed at first sign-in.
+            </p>
           </div>
           <div className="flex items-end gap-3">
             <label className="flex items-center gap-2 text-sm">
@@ -154,7 +164,7 @@ export default function AccessPage() {
               Global Admin
             </label>
             <Button
-              disabled={busy || !newUser.username || !newUser.password}
+              disabled={busy || !newUser.username || passwordLength < 12}
               onClick={() =>
                 run(
                   () =>
@@ -166,7 +176,9 @@ export default function AccessPage() {
                       memberships: [],
                     }),
                   "User created",
-                ).then(() => setNewUser({ username: "", display_name: "", password: "", is_admin: false }))
+                ).then((created) => {
+                  if (created) setNewUser({ username: "", display_name: "", password: "", is_admin: false });
+                })
               }
             >
               Create
@@ -368,10 +380,12 @@ export default function AccessPage() {
                           permissions: rolePermissions,
                         }),
                   editingRoleId == null ? "Custom role created" : "Custom role updated",
-                ).then(() => {
-                  setNewRole({ name: "", description: "" });
-                  setRolePermissions([]);
-                  setEditingRoleId(null);
+                ).then((saved) => {
+                  if (saved) {
+                    setNewRole({ name: "", description: "" });
+                    setRolePermissions([]);
+                    setEditingRoleId(null);
+                  }
                 })
               }
             >
@@ -401,8 +415,8 @@ export default function AccessPage() {
                           size="sm"
                           variant="ghost"
                           onClick={() =>
-                            run(() => api.deleteAccessRole(role.id), "Custom role deleted").then(() => {
-                              if (editingRoleId === role.id) {
+                            run(() => api.deleteAccessRole(role.id), "Custom role deleted").then((deleted) => {
+                              if (deleted && editingRoleId === role.id) {
                                 setEditingRoleId(null);
                                 setNewRole({ name: "", description: "" });
                                 setRolePermissions([]);
