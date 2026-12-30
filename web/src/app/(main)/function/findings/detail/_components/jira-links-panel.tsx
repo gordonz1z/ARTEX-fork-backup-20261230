@@ -37,7 +37,7 @@ export function JiraLinksPanel({ finding }: { finding: Finding }) {
       "",
       finding.summary || "No summary supplied.",
       "",
-      `Open in GDLLMAgent: ${typeof window === "undefined" ? "" : window.location.href}`,
+      `Open in platform: ${typeof window === "undefined" ? "" : window.location.href}`,
     ].join("\n"),
   );
   const [issueKey, setIssueKey] = React.useState("");
