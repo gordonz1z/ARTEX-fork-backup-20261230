@@ -47,6 +47,7 @@ export default function AccessPage() {
   });
   const [newRole, setNewRole] = React.useState({ name: "", description: "" });
   const [rolePermissions, setRolePermissions] = React.useState<string[]>([]);
+  const [editingRoleId, setEditingRoleId] = React.useState<number | null>(null);
   const [companyId, setCompanyId] = React.useState<number | null>(null);
   const [members, setMembers] = React.useState<CompanyMember[]>([]);
   const [memberUserId, setMemberUserId] = React.useState<number | null>(null);
@@ -355,24 +356,65 @@ export default function AccessPage() {
               onClick={() =>
                 run(
                   () =>
-                    api.createAccessRole({
-                      name: newRole.name,
-                      description: newRole.description,
-                      permissions: rolePermissions,
-                    }),
-                  "Custom role created",
+                    editingRoleId == null
+                      ? api.createAccessRole({
+                          name: newRole.name,
+                          description: newRole.description,
+                          permissions: rolePermissions,
+                        })
+                      : api.updateAccessRole(editingRoleId, {
+                          name: newRole.name,
+                          description: newRole.description,
+                          permissions: rolePermissions,
+                        }),
+                  editingRoleId == null ? "Custom role created" : "Custom role updated",
                 ).then(() => {
                   setNewRole({ name: "", description: "" });
                   setRolePermissions([]);
+                  setEditingRoleId(null);
                 })
               }
             >
-              Create role
+              {editingRoleId == null ? "Create role" : "Update role"}
             </Button>
             <div className="space-y-1 text-sm">
               {companyRoles.map((role) => (
                 <div key={role.id} className="rounded-md border p-2">
-                  <b>{role.name}</b> {role.is_builtin ? "(built-in)" : "(custom)"}
+                  <div className="flex items-center justify-between gap-2">
+                    <span>
+                      <b>{role.name}</b> {role.is_builtin ? "(built-in)" : "(custom)"}
+                    </span>
+                    {!role.is_builtin && (
+                      <span className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setEditingRoleId(role.id);
+                            setNewRole({ name: role.name, description: role.description });
+                            setRolePermissions(role.permissions);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            run(() => api.deleteAccessRole(role.id), "Custom role deleted").then(() => {
+                              if (editingRoleId === role.id) {
+                                setEditingRoleId(null);
+                                setNewRole({ name: "", description: "" });
+                                setRolePermissions([]);
+                              }
+                            })
+                          }
+                        >
+                          Delete
+                        </Button>
+                      </span>
+                    )}
+                  </div>
                   <div className="text-muted-foreground text-xs">{role.permissions.join(", ")}</div>
                 </div>
               ))}
