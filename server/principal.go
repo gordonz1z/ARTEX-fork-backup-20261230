@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"time"
+
+	"github.com/Autumn-27/artex/db"
 )
 
 // AuthMethod says how a principal signed in.
@@ -94,11 +96,14 @@ func writeAuthError(w http.ResponseWriter, err error) {
 // meResponse is the body of GET /api/me: the public fields of a Principal.
 // It has no session id and no token.
 type meResponse struct {
-	ID         int64      `json:"id"`
-	Username   string     `json:"username"`
-	AuthMethod AuthMethod `json:"auth_method"`
-	IssuedAt   time.Time  `json:"issued_at"`
-	ExpiresAt  time.Time  `json:"expires_at"`
+	ID                 int64              `json:"id"`
+	Username           string             `json:"username"`
+	AuthMethod         AuthMethod         `json:"auth_method"`
+	IssuedAt           time.Time          `json:"issued_at"`
+	ExpiresAt          time.Time          `json:"expires_at"`
+	IsAdmin            bool               `json:"is_admin"`
+	MustChangePassword bool               `json:"must_change_password"`
+	Companies          []db.CompanyAccess `json:"companies"`
 }
 
 // GET /api/me — the signed-in user of the request's session: user id, user
@@ -114,11 +119,28 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, 200, meResponse{
+	resp := meResponse{
 		ID:         p.UserID,
 		Username:   p.Username,
 		AuthMethod: p.Method,
 		IssuedAt:   p.IssuedAt.UTC(),
 		ExpiresAt:  p.ExpiresAt.UTC(),
-	})
+		Companies:  []db.CompanyAccess{},
+	}
+	if access, ok := requestAccess(r); ok {
+		resp.IsAdmin = access.IsAdmin
+		resp.Companies = access.CompanyList
+		if resp.Companies == nil {
+			resp.Companies = []db.CompanyAccess{}
+		}
+	}
+	if s.m != nil && s.m.pg != nil {
+		must, err := s.m.pg.MustChangePassword(p.UserID)
+		if err != nil {
+			writeErr(w, 503, errDataSourceUnavailable)
+			return
+		}
+		resp.MustChangePassword = must
+	}
+	writeJSON(w, 200, resp)
 }

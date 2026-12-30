@@ -285,6 +285,11 @@ type FindingFilter struct {
 	// A company id that does not exist, or is not a number, matches nothing.
 	// Empty = do not filter by company. An AssetScope of c:<id> means the same.
 	Company string
+	// CompanyScope, set only from the authenticated principal, hides findings
+	// unless the user holds permission in every company attached to the task.
+	// CompanyIDs contains the companies where the user holds that permission.
+	CompanyScope bool
+	CompanyIDs   []int64
 
 	// The three below are resolved from AssetScope by applyAssetScope; callers
 	// do not set them.
@@ -328,6 +333,23 @@ func (f FindingFilter) where() (string, []any) {
 	add("report_state", f.ReportState)
 	add("verification_status", f.VerificationStatus)
 	add("vulnclass", f.VulnClass)
+	if f.CompanyScope {
+		if len(f.CompanyIDs) == 0 {
+			conds = append(conds, "FALSE")
+		} else {
+			args = append(args, f.CompanyIDs)
+			allowed := fmt.Sprintf("$%d::bigint[]", len(args))
+			related := `(SELECT t.id AS task_id, t.company_id FROM tasks t WHERE t.company_id IS NOT NULL
+				UNION SELECT ts.task_id, ts.company_id FROM task_scope ts WHERE ts.kind='company' AND ts.company_id IS NOT NULL)`
+			conds = append(conds, fmt.Sprintf(`(
+				EXISTS (SELECT 1 FROM %s rc WHERE rc.task_id=f.task_id)
+				AND NOT EXISTS (
+					SELECT 1 FROM %s rc
+					WHERE rc.task_id=f.task_id AND rc.company_id <> ALL(%s)
+				)
+			)`, related, related, allowed))
+		}
+	}
 	// task_id is a bigint column, compared as an integer (it cannot go through
 	// the text add above); empty/invalid values are ignored.
 	if f.TaskID == FindingUnassignedTask {
@@ -1101,6 +1123,7 @@ type FindingPatch struct {
 	Severity    *string
 	Name        *string // empty is allowed: the frontend falls back to the vuln class
 	VulnClass   *string
+	Report      *string
 }
 
 // PatchFinding applies every set field in one transaction, together with the
@@ -1134,7 +1157,7 @@ func (d *DB) PatchFinding(ctx context.Context, id int64, p FindingPatch) (from s
 		for _, f := range []struct {
 			col string
 			val *string
-		}{{"report_state", p.ReportState}, {"severity", p.Severity}, {"name", p.Name}, {"vulnclass", p.VulnClass}} {
+		}{{"report_state", p.ReportState}, {"severity", p.Severity}, {"name", p.Name}, {"vulnclass", p.VulnClass}, {"report", p.Report}} {
 			if f.val == nil {
 				continue
 			}

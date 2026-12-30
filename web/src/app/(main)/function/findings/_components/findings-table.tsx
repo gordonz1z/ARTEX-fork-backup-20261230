@@ -159,7 +159,8 @@ export const FINDING_PATCH_KEY = ["patchFinding"] as const;
 export type FindingPatch =
   | { severity: Finding["severity"] }
   | { status: FindingStatus }
-  | { report_state: FindingReportState };
+  | { report_state: FindingReportState }
+  | { report: string };
 
 export function withPendingPatches<T extends Finding>(
   finding: T,

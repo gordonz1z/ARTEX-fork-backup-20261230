@@ -112,6 +112,15 @@ func (s *Server) listCompanies(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	if access, ok := requestAccess(r); ok && !access.IsAdmin {
+		filtered := companies[:0]
+		for _, company := range companies {
+			if access.Has(company.ID, "company.view") {
+				filtered = append(filtered, company)
+			}
+		}
+		companies = filtered
+	}
 	writeJSON(w, 200, companies)
 }
 
@@ -183,6 +192,10 @@ func (s *Server) getCompany(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		writeErr(w, 400, "invalid id")
+		return
+	}
+	if access, ok := requestAccess(r); ok && !access.Has(id, "company.view") {
+		writeErr(w, 404, "company not found")
 		return
 	}
 	c, err := cs.GetCompany(id)

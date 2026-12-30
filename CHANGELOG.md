@@ -84,6 +84,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- **Company-scoped multi-user access and Jira Cloud follow-up.** `ARTEX` remains the global Admin. Admins can create local users, immutable built-in and custom company roles, assign one role per user in each company, and disable accounts with immediate session revocation. Non-admin routes default to denied; Tasks and Findings are visible only when the user can access every company attached to them. Project Managers can review findings/reports, change finding and report states, and create or link Jira Cloud issues in their company's mapped project. Developers can edit finding details and report bodies, Reviewers can approve submitted reports, and Viewers receive accepted reports without raw traffic. Temporary passwords require a change at first sign-in. Jira tokens are encrypted with the existing secret key; Jira integration creates or verifies links only and does not synchronise status, comments or assignees.
+
 - **The floor of the planner heartbeat can be lowered.** `plan_heartbeat_seconds` below 600 was raised to 600. `ARTEX_MIN_PLAN_HEARTBEAT_S` sets that floor (default `600`, at least `60`). A task that sets no interval keeps 600.
 
 - **The planner is no longer offered `Write`, `Edit` and `MultiEdit`.** Its role refused them on every call, so they only cost prompt tokens and refused turns. It is also no longer reminded to register findings when `report_finding` is switched off for it.

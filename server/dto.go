@@ -395,14 +395,16 @@ type FindingDTO struct {
 	Evidence    string `json:"evidence"`
 	Report      string `json:"report,omitempty"` // detailed report (Markdown); returned only by the detail endpoint, empty in lists
 
-	IntentID        string            `json:"intent_id,omitempty"`
-	ParamID         string            `json:"param_id,omitempty"`
-	TaskID          string            `json:"task_id,omitempty"`
-	TaskDescription string            `json:"task_description,omitempty"`
-	SourceTaskID    string            `json:"source_task_id,omitempty"`
-	Inherited       bool              `json:"inherited,omitempty"`
-	Assets          []FindingAssetDTO `json:"assets,omitempty"`
-	TS              string            `json:"ts"`
+	IntentID        string             `json:"intent_id,omitempty"`
+	ParamID         string             `json:"param_id,omitempty"`
+	TaskID          string             `json:"task_id,omitempty"`
+	TaskDescription string             `json:"task_description,omitempty"`
+	SourceTaskID    string             `json:"source_task_id,omitempty"`
+	Inherited       bool               `json:"inherited,omitempty"`
+	Assets          []FindingAssetDTO  `json:"assets,omitempty"`
+	TS              string             `json:"ts"`
+	Permissions     []string           `json:"permissions,omitempty"`
+	AccessCompanies []db.CompanyAccess `json:"access_companies,omitempty"`
 }
 
 // FindingAssetDTO is one asset a finding is anchored to, pre-labelled for display.

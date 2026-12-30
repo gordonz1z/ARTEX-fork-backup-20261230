@@ -1134,6 +1134,24 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/auth/logout", perm.Public, s.authLogout)
 	s.handle(mux, "GET /api/me", perm.Authenticated, s.me)
 
+	s.handle(mux, "GET /api/admin/access/users", perm.Authenticated, s.adminUsers)
+	s.handle(mux, "POST /api/admin/access/users", perm.Authenticated, s.adminCreateUser)
+	s.handle(mux, "PATCH /api/admin/access/users/{id}", perm.Authenticated, s.adminUpdateUser)
+	s.handle(mux, "POST /api/admin/access/roles", perm.Authenticated, s.adminCreateRole)
+	s.handle(mux, "PATCH /api/admin/access/roles/{id}", perm.Authenticated, s.adminUpdateRole)
+	s.handle(mux, "DELETE /api/admin/access/roles/{id}", perm.Authenticated, s.adminDeleteRole)
+	s.handle(mux, "GET /api/admin/access/companies/{id}/members", perm.Authenticated, s.adminCompanyMembers)
+	s.handle(mux, "PUT /api/admin/access/companies/{id}/members", perm.Authenticated, s.adminSetCompanyMember)
+	s.handle(mux, "DELETE /api/admin/access/companies/{id}/members/{userId}", perm.Authenticated, s.adminRemoveCompanyMember)
+	s.handle(mux, "GET /api/admin/jira", perm.Authenticated, s.adminJiraConfig)
+	s.handle(mux, "PUT /api/admin/jira", perm.Authenticated, s.adminJiraConfig)
+	s.handle(mux, "POST /api/admin/jira/test", perm.Authenticated, s.adminJiraTest)
+	s.handle(mux, "GET /api/admin/companies/{id}/jira", perm.Authenticated, s.adminCompanyJira)
+	s.handle(mux, "PUT /api/admin/companies/{id}/jira", perm.Authenticated, s.adminCompanyJira)
+	s.handle(mux, "GET /api/jira/findings/{id}/links", perm.Authenticated, s.jiraFindingLinks)
+	s.handle(mux, "POST /api/jira/findings/{id}/links", perm.Authenticated, s.jiraFindingLinks)
+	s.handle(mux, "DELETE /api/jira/findings/{id}/links/{linkId}", perm.Authenticated, s.jiraDeleteLink)
+
 	s.handle(mux, "GET /api/health", perm.Public, s.health)
 	s.handle(mux, "GET /api/ready", perm.Public, s.ready)
 	s.handle(mux, "GET /api/stats", perm.Authenticated, s.stats)
@@ -1649,6 +1667,13 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	for _, t := range list {
 		if companyParam != "" && (companyErr != nil || !slices.Contains(t.lifecycleSnapshot().CompanyIDs, companyID)) {
 			continue
+		}
+		if access, ok := requestAccess(r); ok && !access.IsAdmin {
+			taskID, _ := strconv.ParseInt(t.ID, 10, 64)
+			companyIDs, err := s.m.PG().TaskCompanyIDs(taskID)
+			if err != nil || !access.CanAccessAll(companyIDs, "task.view") {
+				continue
+			}
 		}
 		dto := taskDTO(t, s.resolvedTaskStatus(t))
 		applyTaskArchiveBlocker(&dto, archiveBlockers)
@@ -2839,6 +2864,14 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "task not found")
 		return
 	}
+	if access, ok := requestAccess(r); ok && !access.IsAdmin {
+		taskID, _ := strconv.ParseInt(t.ID, 10, 64)
+		companyIDs, err := s.m.PG().TaskCompanyIDs(taskID)
+		if err != nil || !access.CanAccessAll(companyIDs, "task.view") {
+			writeErr(w, 404, "task not found")
+			return
+		}
+	}
 	dto := taskDTO(t, s.resolvedTaskStatus(t))
 	metrics, err := s.m.PG().TaskListMetrics(t.ExpID)
 	if err != nil {
@@ -3217,18 +3250,20 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 		// same compat policy as the intents endpoint). Filtering/sorting is pushed down to SQL uniformly, and the bare
 		// array honours the filters too: the dashboard narrows by the active company through asset_scope.
 		if q.Get("page") == "" && q.Get("limit") == "" {
-			fs, _ := s.m.pg.ListFindingsFiltered(findingFilterFromQuery(q), 500)
+			fs, _ := s.m.pg.ListFindingsFiltered(findingFilterForRequest(r), 500)
 			assets := s.resolveFindingAssets(fs)
 			out := make([]FindingDTO, 0, len(fs))
 			for _, f := range fs {
-				out = append(out, findingFromDB(f, assets))
+				dto := findingFromDB(f, assets)
+				s.sanitizeFinding(r, f.ID, &dto)
+				out = append(out, dto)
 			}
 			writeJSON(w, 200, out)
 			return
 		}
 		page := findingPaginationParam(q.Get("page"), 1, 0)
 		limit := findingPaginationParam(q.Get("limit"), 20, 200)
-		fs, total, err := s.m.pg.ListFindingsPage(findingFilterFromQuery(q), page, limit)
+		fs, total, err := s.m.pg.ListFindingsPage(findingFilterForRequest(r), page, limit)
 		if err != nil {
 			writeErr(w, 500, err.Error())
 			return
@@ -3236,13 +3271,19 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 		assets := s.resolveFindingAssets(fs)
 		out := make([]FindingDTO, 0, len(fs))
 		for _, f := range fs {
-			out = append(out, findingFromDB(f, assets))
+			dto := findingFromDB(f, assets)
+			s.sanitizeFinding(r, f.ID, &dto)
+			out = append(out, dto)
 		}
 		writeJSON(w, 200, map[string]any{"items": out, "total": total, "page": page, "page_size": limit})
 		return
 	}
 	t := s.m.ResolveTask(taskParam)
 	if t == nil {
+		writeJSON(w, 200, []any{})
+		return
+	}
+	if tid, _ := strconv.ParseInt(t.ID, 10, 64); !s.canAccessTask(r, tid, "finding.view") {
 		writeJSON(w, 200, []any{})
 		return
 	}
@@ -3371,8 +3412,14 @@ func (s *Server) getFinding(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "finding not found")
 		return
 	}
+	if !s.canAccessFinding(r, id, "finding.view") {
+		writeErr(w, 404, "finding not found")
+		return
+	}
 	assets := s.resolveAssetIDs(f.AssetIDs)
 	dto := findingFromDB(f, assets)
+	s.sanitizeFinding(r, id, &dto)
+	s.attachFindingPermissions(r, id, &dto)
 	if contextTaskID := strings.TrimSpace(r.URL.Query().Get("context_task")); contextTaskID != "" {
 		contextTask := s.m.ResolveTask(contextTaskID)
 		if contextTask == nil {
@@ -3429,7 +3476,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "severity filter must not be whitespace only")
 			return
 		}
-		filter = findingFilterFromQuery(q)
+		filter = findingFilterForRequest(r)
 	default:
 		writeErr(w, 400, "bad scope: "+scope)
 		return
@@ -3570,14 +3617,43 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		Severity    *string `json:"severity"`
 		Name        *string `json:"name"`
 		VulnClass   *string `json:"vulnclass"`
+		Report      *string `json:"report"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, 400, "bad json: "+err.Error())
 		return
 	}
-	if body.Status == nil && body.ReportState == nil && body.Severity == nil && body.Name == nil && body.VulnClass == nil {
-		writeErr(w, 400, "nothing to update: provide status/severity/name/vulnclass/report_state")
+	if body.Status == nil && body.ReportState == nil && body.Severity == nil && body.Name == nil && body.VulnClass == nil && body.Report == nil {
+		writeErr(w, 400, "nothing to update: provide status/severity/name/vulnclass/report/report_state")
 		return
+	}
+	if !s.canAccessFinding(r, id, "finding.view") {
+		writeErr(w, 404, "finding not found")
+		return
+	}
+	if access, ok := requestAccess(r); ok && !access.IsAdmin {
+		need := func(permission string) bool { return s.canAccessFinding(r, id, permission) }
+		if body.Status != nil && !need("finding.status.manage") {
+			writeErr(w, 403, "Forbidden")
+			return
+		}
+		if (body.Severity != nil || body.Name != nil || body.VulnClass != nil) && !need("finding.edit") {
+			writeErr(w, 403, "Forbidden")
+			return
+		}
+		if body.Report != nil && !need("report.edit") {
+			writeErr(w, 403, "Forbidden")
+			return
+		}
+		if body.ReportState != nil && !need("report.status.manage") {
+			current, err := s.m.pg.GetFinding(id)
+			target := strings.ToLower(strings.TrimSpace(*body.ReportState))
+			reviewTarget := target == "accepted" || target == "rejected" || target == "duplicate"
+			if err != nil || current == nil || current.ReportState != "submitted" || !reviewTarget || !need("report.review") {
+				writeErr(w, 403, "Forbidden")
+				return
+			}
+		}
 	}
 	if body.Status != nil && !db.ValidFindingStatus(*body.Status) {
 		writeErr(w, 400, "bad status: "+*body.Status)
@@ -3613,6 +3689,7 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		Severity:    body.Severity,
 		Name:        body.Name,
 		VulnClass:   body.VulnClass,
+		Report:      body.Report,
 	})
 	if err != nil {
 		writeErr(w, 500, err.Error())
@@ -3625,6 +3702,10 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 	if body.Status != nil && !notified && from != *body.Status {
 		log.Printf("[notify] status-change event not registered finding=%d %s→%s (status was updated)", id, from, *body.Status)
 	}
+	if access, ok := requestAccess(r); ok && s.m != nil && s.m.pg != nil {
+		_ = s.m.pg.AuditSecurity(access.UserID, principalUsername(r), nil, "finding.update", "finding", strconv.FormatInt(id, 10),
+			map[string]any{"status": body.Status, "report_state": body.ReportState, "severity": body.Severity, "name": body.Name, "vulnclass": body.VulnClass, "report_changed": body.Report != nil})
+	}
 	f, err := s.m.pg.GetFinding(id)
 	if err != nil {
 		writeErr(w, 500, err.Error())
@@ -3634,7 +3715,10 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "finding not found")
 		return
 	}
-	writeJSON(w, 200, findingFromDB(f, s.resolveAssetIDs(f.AssetIDs)))
+	dto := findingFromDB(f, s.resolveAssetIDs(f.AssetIDs))
+	s.sanitizeFinding(r, id, &dto)
+	s.attachFindingPermissions(r, id, &dto)
+	writeJSON(w, 200, dto)
 }
 
 // maxBulkFindingStatus caps one bulk status request. The UI acts on a page at a
@@ -3663,6 +3747,15 @@ func (s *Server) bulkPatchFindingStatus(w http.ResponseWriter, r *http.Request) 
 	if len(ids) == 0 {
 		writeErr(w, 400, "no finding ids")
 		return
+	}
+	if access, ok := requestAccess(r); ok && !access.IsAdmin {
+		for _, id := range ids {
+			if !s.canAccessFinding(r, id, "finding.status.manage") {
+				writeErr(w, 403, "Forbidden")
+				return
+			}
+		}
+		_ = s.m.pg.AuditSecurity(access.UserID, principalUsername(r), nil, "finding.bulk_status", "finding", "", map[string]any{"ids": ids, "status": body.Status})
 	}
 	results, err := s.m.pg.SetFindingStatusesWithNotify(r.Context(), ids, body.Status)
 	if err != nil {
@@ -3718,6 +3811,21 @@ func (s *Server) bulkPatchFindingReportState(w http.ResponseWriter, r *http.Requ
 	if len(ids) == 0 {
 		writeErr(w, 400, "no finding ids")
 		return
+	}
+	if access, ok := requestAccess(r); ok && !access.IsAdmin {
+		for _, id := range ids {
+			if s.canAccessFinding(r, id, "report.status.manage") {
+				continue
+			}
+			current, err := s.m.pg.GetFinding(id)
+			target := strings.ToLower(strings.TrimSpace(body.ReportState))
+			reviewTarget := target == "accepted" || target == "rejected" || target == "duplicate"
+			if err != nil || current == nil || current.ReportState != "submitted" || !reviewTarget || !s.canAccessFinding(r, id, "report.review") {
+				writeErr(w, 403, "Forbidden")
+				return
+			}
+		}
+		_ = s.m.pg.AuditSecurity(access.UserID, principalUsername(r), nil, "finding.bulk_report_state", "finding", "", map[string]any{"ids": ids, "report_state": body.ReportState})
 	}
 	results, err := s.m.pg.SetFindingReportStates(r.Context(), ids, body.ReportState)
 	if err != nil {
@@ -5782,13 +5890,26 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "no active task")
 		return
 	}
+	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
+	if !s.canAccessTask(r, taskID, "report.view") {
+		writeErr(w, 404, "no active task")
+		return
+	}
+	if access, ok := requestAccess(r); ok && !access.IsAdmin {
+		companies, _ := s.m.pg.TaskCompanyIDs(taskID)
+		for _, id := range companies {
+			if access.Companies[id].RoleSlug == "viewer" {
+				writeErr(w, 403, "Viewer accounts can only open individually accepted finding reports")
+				return
+			}
+		}
+	}
 	findings, err := t.Store.ListAllByKind(db.KindFinding, 1000) // pure vulnerabilities (facts are a separate KindFact and never enter the report)
 	if err != nil {
 		log.Printf("[report] task=%s findings: %v", t.ID, err)
 		writeErr(w, 500, "report unavailable: could not load findings, retry")
 		return
 	}
-	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
 	// Same rule as the quality lookup below: a failed read says nothing about the
 	// task, and the deliverable is generated on demand, so a retry is always
 	// available. Rendering zeros would claim the task has no assets, and a missing

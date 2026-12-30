@@ -1119,6 +1119,11 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "Save failed")
 		return
 	}
+	if err := pg.SetMustChangePassword(u.ID, false); err != nil {
+		log.Printf("[auth] password changed but clearing the temporary-password flag failed: %v", err)
+		writeErr(w, 500, "Password changed, but the account state could not be finalized; sign in again")
+		return
+	}
 	s.passwordChangeReset(r)
 	s.applyPasswordVersion(version)
 	s.sessCache.revokedAll()
