@@ -86,7 +86,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- **The product is now Gordon LLM Agent.** The sidebar, sign-in and setup pages, browser title, update notice, chat bridge copy, generated reports and notification test messages use the new product name. The change is display-only: the `ARTEX` login account, environment variables, APIs, containers, packages, storage keys and other compatibility identifiers remain unchanged. Legal attribution to the upstream ARTEX project is preserved.
+- **The product is now Gordon LLM Agent.** The sidebar, sign-in and setup pages, browser title, update notice, chat bridge copy, generated reports and notification test messages use the new product name. Environment variables, APIs, containers, packages, storage keys and other compatibility identifiers remain ARTEX. Legal attribution to the upstream ARTEX project is preserved.
+
+- **The default login username is now `GDLLMAgent`.** Migration 0050 renames the existing local break-glass account in place, so its password, user id, permissions, audit references and session rows are retained. Existing browser tokens carry the old subject and require one sign-in with `GDLLMAgent` and the existing password. New installs and the password-reset script use the new username.
 
 - **The floor of the planner heartbeat can be lowered.** `plan_heartbeat_seconds` below 600 was raised to 600. `ARTEX_MIN_PLAN_HEARTBEAT_S` sets that floor (default `600`, at least `60`). A task that sets no interval keeps 600.
 

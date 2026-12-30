@@ -2,8 +2,8 @@
 # =============================================================================
 # ARTEX admin password reset script
 #
-# The login username is fixed as ARTEX; the password is stored as a bcrypt hash on
-# the ARTEX row of the users table (in the auth.password_hash setting on a database
+# The login username is fixed as GDLLMAgent; the password is stored as a bcrypt hash on
+# the default row of the users table (in the auth.password_hash setting on a database
 # from before that table, which the server moves at its next start). The same
 # transaction increments auth.password_version and revokes the account's sessions.
 # This script uses pgcrypto to generate the bcrypt hash
@@ -206,7 +206,7 @@ info "deployment mode: $MODE"
 
 # ---- Collect the new password -------------------------------------------------
 if [[ -z "$NEWPASS" ]]; then
-  read -r -s -p "Enter new password (username is fixed as ARTEX): " NEWPASS; echo >&2
+  read -r -s -p "Enter new password (username is fixed as GDLLMAgent): " NEWPASS; echo >&2
   [[ -n "$NEWPASS" ]] || die "password cannot be empty"
   read -r -s -p "Enter again to confirm: " NEWPASS2; echo >&2
   [[ "$NEWPASS" == "$NEWPASS2" ]] || die "the two entries do not match"
@@ -232,7 +232,7 @@ BEGIN;
 INSERT INTO settings(key, value)
 VALUES ('$PASS_KEY', crypt(:'newpw', gen_salt('bf', $BCRYPT_COST)))
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
--- Login reads the password from the ARTEX row of users (#790): move the hash
+-- Login reads the password from the default row of users (#790): move the hash
 -- there. On a database without the users table yet (before migration 0029)
 -- the setting stays; the server moves it at its next start. The row is
 -- written before the version, in the order the server locks them.
@@ -241,9 +241,16 @@ BEGIN
   IF to_regclass('users') IS NOT NULL THEN
     UPDATE users SET password_hash = s.value, updated_at = now()
     FROM settings s
-    WHERE s.key = '$PASS_KEY' AND lower(users.username) = 'artex';
+    WHERE s.key = '$PASS_KEY'
+      AND users.id = (
+        SELECT id FROM users
+        WHERE source = 'local' AND is_break_glass
+          AND lower(username) IN ('gdllmagent', 'artex')
+        ORDER BY (lower(username) = 'gdllmagent') DESC
+        LIMIT 1
+      );
     IF NOT FOUND THEN
-      RAISE EXCEPTION 'user ARTEX is missing from the users table';
+      RAISE EXCEPTION 'user GDLLMAgent is missing from the users table';
     END IF;
     DELETE FROM settings WHERE key = '$PASS_KEY';
   END IF;
@@ -260,7 +267,11 @@ BEGIN
   IF to_regclass('user_sessions') IS NOT NULL THEN
     UPDATE user_sessions SET revoked_at = now()
     WHERE revoked_at IS NULL
-      AND user_id IN (SELECT id FROM users WHERE lower(username) = 'artex');
+      AND user_id IN (
+        SELECT id FROM users
+        WHERE source = 'local' AND is_break_glass
+          AND lower(username) IN ('gdllmagent', 'artex')
+      );
   END IF;
 END
 \$\$;
@@ -398,4 +409,4 @@ else
 fi
 
 unset ARTEX_RESET_NEWPASS
-echo "✓ ARTEX admin password has been reset. Restart ARTEX, then log in with username ARTEX and the new password. Sessions from before the restart stop working."
+echo "✓ GDLLMAgent admin password has been reset. Restart ARTEX, then log in with username GDLLMAgent and the new password. Sessions from before the restart stop working."

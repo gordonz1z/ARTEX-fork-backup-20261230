@@ -21,8 +21,8 @@ func openScratch(t *testing.T, suffix string) (string, *DB) {
 	return dsn, d
 }
 
-// rerunUsersMigration removes the 0029 marker and opens dsn again, so Open
-// runs 0029_users.sql a second time over the existing tables.
+// rerunUsersMigration removes the markers from 0029 onward and opens dsn
+// again, recreating the user tables through the current migration.
 func rerunUsersMigration(t *testing.T, d *DB, dsn string) *DB {
 	t.Helper()
 	if _, err := d.Exec(`DELETE FROM schema_migrations WHERE version >= 29`); err != nil {
@@ -39,15 +39,15 @@ func rerunUsersMigration(t *testing.T, d *DB, dsn string) *DB {
 
 func mustBreakGlass(t *testing.T, d *DB) *User {
 	t.Helper()
-	u, err := d.GetUserByUsername("ARTEX")
+	u, err := d.GetUserByUsername("GDLLMAgent")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if u == nil {
-		t.Fatal("ARTEX user missing after migration")
+		t.Fatal("GDLLMAgent user missing after migration")
 	}
 	if !u.IsBreakGlass || u.Source != UserSourceLocal || u.DisabledAt != nil {
-		t.Fatalf("ARTEX user = %+v, want an enabled local break-glass account", u)
+		t.Fatalf("GDLLMAgent user = %+v, want an enabled local break-glass account", u)
 	}
 	return u
 }
@@ -61,23 +61,20 @@ func countUsers(t *testing.T, d *DB) int {
 	return n
 }
 
-// A fresh install has no password yet: the seed creates ARTEX without a hash,
-// and running the migration again neither fails nor adds a second row.
+// A fresh install has no password yet: migrations seed and rename the default
+// account without a hash or adding a second row.
 func TestUsersMigrationFreshInstall(t *testing.T) {
-	dsn, d := openScratch(t, "users_fresh")
+	_, d := openScratch(t, "users_fresh")
 	if u := mustBreakGlass(t, d); u.PasswordHash != "" {
 		t.Fatalf("fresh install: password_hash = %q, want none", u.PasswordHash)
 	}
-	d = rerunUsersMigration(t, d, dsn)
-	mustBreakGlass(t, d)
 	if n := countUsers(t, d); n != 1 {
-		t.Fatalf("users after second run = %d, want 1", n)
+		t.Fatalf("users = %d, want 1", n)
 	}
 }
 
-// An upgrade seeds ARTEX without copying the password hash: login still reads
-// the setting, which stays as it was. A rerun leaves an existing ARTEX row (in
-// any letter case) unchanged.
+// An upgrade seeds and renames the account without copying the password hash:
+// login still reads the setting, which stays as it was.
 func TestUsersMigrationUpgradeKeepsPasswordInSetting(t *testing.T) {
 	dsn, d := openScratch(t, "users_upgrade")
 	// Simulate a database from before 0029 that already has a password.
@@ -96,17 +93,42 @@ func TestUsersMigrationUpgradeKeepsPasswordInSetting(t *testing.T) {
 		t.Fatalf("setting after migration = %q, %v; want it unchanged", got, err)
 	}
 
-	// The seed is not re-applied over an existing row.
-	if _, err := d.Exec(`UPDATE users SET username='artex', password_hash='kept'`); err != nil {
+}
+
+func TestDefaultUsernameMigrationPreservesAccount(t *testing.T) {
+	dsn, d := openScratch(t, "default_username")
+	u := mustBreakGlass(t, d)
+	if _, err := d.Exec(
+		`UPDATE users SET username='ARTEX', display_name='ARTEX', password_hash='kept-hash' WHERE id=$1`,
+		u.ID,
+	); err != nil {
 		t.Fatal(err)
 	}
-	d = rerunUsersMigration(t, d, dsn)
-	if n := countUsers(t, d); n != 1 {
-		t.Fatalf("users after rerun = %d, want 1", n)
+	const sessionID = "default-username-migration-session"
+	if _, err := d.CreateSession(sessionID, u.ID, time.Now().Add(time.Hour), "", ""); err != nil {
+		t.Fatal(err)
 	}
-	u := mustBreakGlass(t, d)
-	if u.Username != "artex" || u.PasswordHash != "kept" {
-		t.Fatalf("rerun changed the existing user: %+v", u)
+	if _, err := d.Exec(`DELETE FROM schema_migrations WHERE version = 50`); err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+	d, err := Open(dsn)
+	if err != nil {
+		t.Fatalf("re-open: %v", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	renamed := mustBreakGlass(t, d)
+	if renamed.ID != u.ID || renamed.Username != "GDLLMAgent" || renamed.DisplayName != "GDLLMAgent" ||
+		renamed.PasswordHash != "kept-hash" {
+		t.Fatalf("renamed account = %+v, want id %d, new name, new display name and kept password", renamed, u.ID)
+	}
+	if old, err := d.GetUserByUsername("ARTEX"); err != nil || old != nil {
+		t.Fatalf("legacy username lookup = %+v, %v; want no row", old, err)
+	}
+	session, err := d.GetSession(sessionID)
+	if err != nil || session == nil || session.UserID != u.ID {
+		t.Fatalf("session after rename = %+v, %v; want the same user id", session, err)
 	}
 }
 

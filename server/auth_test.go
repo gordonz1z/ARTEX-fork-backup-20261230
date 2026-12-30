@@ -309,7 +309,7 @@ func TestAuthInitRequiresSetupToken(t *testing.T) {
 		if _, err := m.pg.Exec(`DELETE FROM settings WHERE key=$1 OR key=$2`, authPassKey, authPwdVersionKey); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := m.pg.Exec(`UPDATE users SET password_hash=NULL WHERE lower(username)=lower($1)`, artexUsername); err != nil {
+		if _, err := m.pg.Exec(`UPDATE users SET password_hash=NULL WHERE lower(username)=lower($1)`, defaultUsername); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -317,7 +317,7 @@ func TestAuthInitRequiresSetupToken(t *testing.T) {
 	defer clearPassword()
 	artexHash := func() string {
 		t.Helper()
-		u, err := m.pg.GetUserByUsername(artexUsername)
+		u, err := m.pg.GetUserByUsername(defaultUsername)
 		if err != nil || u == nil {
 			t.Fatalf("ARTEX user: %v, %v", u, err)
 		}
