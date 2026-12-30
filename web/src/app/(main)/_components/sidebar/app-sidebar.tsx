@@ -5,6 +5,7 @@ import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
+import { useQuery } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
 
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/sidebar";
 import { APP_CONFIG } from "@/config/app-config";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { api } from "@/lib/api";
 import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
@@ -45,6 +47,7 @@ function AppSidebarInner(props: React.ComponentProps<typeof Sidebar>) {
   }, [pathname, searchParams, setOpenMobile]);
 
   const currentUser = useCurrentUser();
+  const me = useQuery({ queryKey: ["access-me"], queryFn: api.me });
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
     useShallow((s) => ({
       sidebarVariant: s.sidebarVariant,
@@ -55,6 +58,10 @@ function AppSidebarInner(props: React.ComponentProps<typeof Sidebar>) {
 
   const variant = isSynced ? sidebarVariant : props.variant;
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
+  const visibleItems = sidebarItems.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => item.id !== "access" || me.data?.is_admin),
+  }));
 
   return (
     <Sidebar {...props} variant={variant} collapsible={collapsible}>
@@ -82,7 +89,7 @@ function AppSidebarInner(props: React.ComponentProps<typeof Sidebar>) {
         <CompanySwitcher />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={sidebarItems} />
+        <NavMain items={visibleItems} />
         {/* <NavDocuments items={data.documents} /> */}
         {/* <NavSecondary items={data.navSecondary} className="mt-auto" /> */}
       </SidebarContent>

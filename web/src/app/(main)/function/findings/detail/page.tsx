@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { useQueryState } from "@/hooks/use-query-state";
 import { intlLocale, t } from "@/i18n";
 import { ApiError, api } from "@/lib/api";
@@ -46,6 +47,7 @@ import {
   VerificationBadge,
   withPendingPatches,
 } from "../_components/findings-table";
+import { JiraLinksPanel } from "./_components/jira-links-panel";
 import { FindingLineageView } from "./lineage";
 
 function fmtTime(ts: string) {
@@ -164,6 +166,10 @@ function FindingDetailInner({ id, contextTaskId, backHref }: { id: string; conte
   const missing = findingQuery.error instanceof ApiError && findingQuery.error.status === 404;
   const pendingPatches = usePendingVariables<{ finding: Finding; patch: FindingPatch }>(FINDING_PATCH_KEY);
   const finding = missing || !findingQuery.data ? null : withPendingPatches(findingQuery.data, pendingPatches);
+  const [reportDraft, setReportDraft] = React.useState("");
+  React.useEffect(() => {
+    if (finding) setReportDraft(finding.report ?? "");
+  }, [finding]);
   const loaded = !id || !findingQuery.isPending;
   const load = React.useCallback(
     () => void refreshQueries(queryClient, { queryKey: findingKey }),
@@ -177,6 +183,7 @@ function FindingDetailInner({ id, contextTaskId, backHref }: { id: string; conte
       const findingId = f.finding_id as string;
       if ("severity" in patch) return api.setFindingSeverity(findingId, patch.severity);
       if ("status" in patch) return api.setFindingStatus(findingId, patch.status);
+      if ("report" in patch) return api.updateFinding(findingId, { report: patch.report });
       return api.setFindingReportState(findingId, patch.report_state);
     },
     onSuccess: async (updated, { patch, key }) => {
@@ -191,6 +198,7 @@ function FindingDetailInner({ id, contextTaskId, backHref }: { id: string; conte
         toast.success(t('Severity changed to "{label}"', { label: statusMeta("severity", patch.severity).label }));
       else if ("status" in patch)
         toast.success(t('Status changed to "{label}"', { label: statusMeta("finding", patch.status).label }));
+      else if ("report" in patch) toast.success("Detailed report saved");
       else
         toast.success(t('Report stage changed to "{label}"', { label: REPORT_STATE_META[patch.report_state].label }));
     },
@@ -231,6 +239,8 @@ function FindingDetailInner({ id, contextTaskId, backHref }: { id: string; conte
 
   const title = finding.name || finding.vulnclass || t("Uncategorized");
   const report = findingReportMarkdown(finding);
+  const can = (permission: string) =>
+    finding.permissions?.includes("*") || finding.permissions?.includes(permission) || false;
   // The page already displays the stale notice. Keep it in standalone clipboard copies.
   const preview = finding.report_stale ? findingReportMarkdown({ ...finding, report_stale: false }) : report;
 
@@ -291,7 +301,7 @@ function FindingDetailInner({ id, contextTaskId, backHref }: { id: string; conte
               value={finding.severity}
               options={SEVERITIES}
               optionLabel={(value) => statusMeta("severity", value).label}
-              readOnly={finding.inherited}
+              readOnly={finding.inherited || !can("finding.edit")}
               onChange={changeSeverity}
             >
               <StatusBadge domain="severity" value={finding.severity} dot />
@@ -301,7 +311,7 @@ function FindingDetailInner({ id, contextTaskId, backHref }: { id: string; conte
               value={finding.status}
               options={FINDING_STATUSES}
               optionLabel={(value) => statusMeta("finding", value).label}
-              readOnly={finding.inherited}
+              readOnly={finding.inherited || !can("finding.status.manage")}
               onChange={changeStatus}
             >
               <StatusBadge domain="finding" value={finding.status} dot />
@@ -311,7 +321,13 @@ function FindingDetailInner({ id, contextTaskId, backHref }: { id: string; conte
               value={finding.report_state ?? "none"}
               options={FINDING_REPORT_STATES}
               optionLabel={(value) => (REPORT_STATE_META[value] ?? REPORT_STATE_META.none).label}
-              readOnly={finding.inherited}
+              readOnly={
+                finding.inherited ||
+                !(
+                  can("report.status.manage") ||
+                  ((finding.report_state ?? "none") === "submitted" && can("report.review"))
+                )
+              }
               onChange={changeReportState}
             >
               <ReportStateBadge state={finding.report_state} />
@@ -363,6 +379,7 @@ function FindingDetailInner({ id, contextTaskId, backHref }: { id: string; conte
       <TabsContent value="overview" className="wrap-anywhere min-w-0 space-y-4">
         <FindingSummary finding={finding} />
         <FindingEvidenceView finding={finding} />
+        <JiraLinksPanel finding={finding} />
         <FindingTrafficPanel
           findingId={id}
           contextTask={contextTaskId || undefined}
@@ -372,7 +389,21 @@ function FindingDetailInner({ id, contextTaskId, backHref }: { id: string; conte
         <FindingRetestPanel findingId={id} readOnly={finding.inherited} onCompleted={load} />
       </TabsContent>
       <TabsContent value="report" className="wrap-anywhere min-w-0">
-        <DetailedReport report={preview} />
+        {can("report.edit") ? (
+          <div className="space-y-3">
+            <Textarea
+              rows={24}
+              value={reportDraft}
+              onChange={(event) => setReportDraft(event.target.value)}
+              className="font-mono text-sm"
+            />
+            <Button disabled={reportDraft === (finding.report ?? "")} onClick={() => change({ report: reportDraft })}>
+              Save report
+            </Button>
+          </div>
+        ) : (
+          <DetailedReport report={preview} />
+        )}
       </TabsContent>
       <TabsContent value="lineage" className="min-w-0">
         <FindingLineageView findingId={finding.id} />

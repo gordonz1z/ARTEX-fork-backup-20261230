@@ -2,6 +2,79 @@
 // Derived from the functional spec (section 7: key data shapes).
 
 export type TaskStatus = "created" | "queued" | "running" | "paused" | "done" | "failed" | "timeout";
+
+export interface AccessRole {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  is_builtin: boolean;
+  is_global: boolean;
+  permissions: string[];
+}
+
+export interface CompanyAccess {
+  company_id: number;
+  company_name: string;
+  role_id: number;
+  role_name: string;
+  role_slug: string;
+  permissions: string[];
+}
+
+export interface MeProfile {
+  id: number;
+  username: string;
+  auth_method: string;
+  issued_at: string;
+  expires_at: string;
+  is_admin: boolean;
+  must_change_password: boolean;
+  companies: CompanyAccess[];
+}
+
+export interface AccessUser {
+  id: number;
+  username: string;
+  display_name: string;
+  source: string;
+  disabled: boolean;
+  must_change_password: boolean;
+  is_admin: boolean;
+  created_at: string;
+  last_login_at?: string;
+}
+
+export interface CompanyMember {
+  user_id: number;
+  username: string;
+  display_name: string;
+  disabled: boolean;
+  role_id: number;
+  role_name: string;
+  role_slug: string;
+  permissions: string[];
+}
+
+export interface FindingJiraLink {
+  id: number;
+  finding_id: number;
+  company_id: number;
+  site_url: string;
+  issue_key: string;
+  issue_url: string;
+  project_key: string;
+  issue_type_id: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface CompanyJiraProject {
+  company_id: number;
+  project_key: string;
+  issue_type_id: string;
+  issue_type_name: string;
+}
 export type EngineMode = "exploring" | "paused" | "stalled" | "idle";
 export type TaskMode = "goal" | "coverage" | "ctf";
 export type CoverageProfile = "web_api" | "auth_access" | "recon_surface" | "android_apk";
@@ -600,6 +673,8 @@ export interface Finding {
   inherited?: boolean;
   assets?: FindingAsset[];
   ts: string;
+  permissions?: string[];
+  access_companies?: CompanyAccess[];
 }
 
 // FindingsPage is the server-side paginated response of the findings list.

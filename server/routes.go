@@ -46,13 +46,37 @@ func (s *Server) requirePerm(mux *apiMux) http.Handler {
 			switch p := mux.perms[pattern]; p {
 			case perm.Public:
 			case perm.Authenticated:
-				if _, ok := requestPrincipal(r); !ok {
-					pr, err := s.authenticate(r)
+				pr, ok := requestPrincipal(r)
+				if !ok {
+					var err error
+					pr, err = s.authenticate(r)
 					if err != nil {
 						writeAuthError(w, err)
 						return
 					}
 					r = withPrincipal(r, pr)
+				}
+				// Production always has PostgreSQL. Small handler tests with an
+				// in-memory session store keep their legacy authenticated fixture;
+				// the RBAC gate is exercised directly and by PostgreSQL tests.
+				if s.m != nil && s.m.pg != nil {
+					access, err := s.m.pg.AccessForUser(pr.UserID)
+					if err != nil {
+						writeErr(w, http.StatusServiceUnavailable, errDataSourceUnavailable)
+						return
+					}
+					if must, err := s.m.pg.MustChangePassword(pr.UserID); err != nil {
+						writeErr(w, http.StatusServiceUnavailable, errDataSourceUnavailable)
+						return
+					} else if must && r.URL.Path != "/api/me" {
+						writeErr(w, http.StatusForbidden, "Password change required")
+						return
+					}
+					if !routeAllowed(r, access) || !s.resourceRouteAllowed(r, access) {
+						writeErr(w, http.StatusForbidden, "Forbidden")
+						return
+					}
+					r = withAccess(r, access)
 				}
 			default:
 				writeErr(w, 403, "Forbidden")

@@ -20,6 +20,8 @@ import { MOCK } from "@/lib/mock/enabled";
 import { mockHandle } from "@/lib/mock/handler";
 import { SSEStream } from "@/lib/sse";
 import type {
+  AccessRole,
+  AccessUser,
   ActiveFindingRetest,
   Activity,
   Agent,
@@ -37,6 +39,8 @@ import type {
   ChatBridgeIdentity,
   CommandRecord,
   Company,
+  CompanyJiraProject,
+  CompanyMember,
   CompanyScopeMutation,
   CompanyScopeRule,
   Conversation,
@@ -56,6 +60,7 @@ import type {
   FindingAssetTree,
   FindingDeepenResponse,
   FindingGroupsPage,
+  FindingJiraLink,
   FindingQuery,
   FindingReportState,
   FindingRetest,
@@ -83,6 +88,7 @@ import type {
   LLMTask,
   MCPServer,
   MCPTool,
+  MeProfile,
   MissingSkill,
   ModelTokenStat,
   NotificationChannel,
@@ -426,10 +432,53 @@ export const api = {
   // ---- auth ----
   authStatus: () => get<{ initialized: boolean }>("/auth/status"),
   login: (username: string, password: string) => post<{ token: string }>("/auth/login", { username, password }),
+  me: () => get<MeProfile>("/me"),
   initPassword: (password: string, setupToken: string) =>
     post<{ token: string }>("/auth/init", { password, setup_token: setupToken }),
   changePassword: (oldPassword: string, newPassword: string) =>
     post<{ ok: boolean }>("/auth/change-password", { old_password: oldPassword, new_password: newPassword }),
+
+  // ---- users, roles, company access and Jira follow-up ----
+  accessOverview: () =>
+    get<{ users: AccessUser[]; roles: AccessRole[]; companies: Company[]; permissions: Record<string, boolean> }>(
+      "/admin/access/users",
+    ),
+  createAccessUser: (input: {
+    username: string;
+    display_name: string;
+    password: string;
+    is_admin: boolean;
+    memberships: { company_id: number; role_id: number }[];
+  }) => post<{ id: number; username: string }>("/admin/access/users", input),
+  updateAccessUser: (id: number, input: { disabled?: boolean; is_admin?: boolean; password?: string }) =>
+    patch<{ ok: boolean }>(`/admin/access/users/${id}`, input),
+  createAccessRole: (input: { name: string; description: string; permissions: string[] }) =>
+    post<AccessRole>("/admin/access/roles", input),
+  updateAccessRole: (id: number, input: { name: string; description: string; permissions: string[] }) =>
+    patch<AccessRole>(`/admin/access/roles/${id}`, input),
+  deleteAccessRole: (id: number) => del<void>(`/admin/access/roles/${id}`),
+  companyMembers: (companyId: number) =>
+    get<{ members: CompanyMember[] }>(`/admin/access/companies/${companyId}/members`),
+  setCompanyMember: (companyId: number, input: { user_id: number; role_id: number }) =>
+    put<{ ok: boolean }>(`/admin/access/companies/${companyId}/members`, input),
+  removeCompanyMember: (companyId: number, userId: number) =>
+    del<void>(`/admin/access/companies/${companyId}/members/${userId}`),
+  jiraConfig: () => get<{ site_url: string; email: string; configured: boolean; api_token: string }>("/admin/jira"),
+  saveJiraConfig: (input: { site_url: string; email: string; api_token: string }) =>
+    put<{ ok: boolean }>("/admin/jira", input),
+  testJira: () => post<{ ok: boolean; account: string }>("/admin/jira/test", {}),
+  companyJira: (companyId: number) => get<{ mapping: CompanyJiraProject | null }>(`/admin/companies/${companyId}/jira`),
+  saveCompanyJira: (companyId: number, input: { project_key: string; issue_type_name: string }) =>
+    put<{ ok: boolean }>(`/admin/companies/${companyId}/jira`, input),
+  findingJiraLinks: (findingId: string) => get<{ links: FindingJiraLink[] }>(`/jira/findings/${findingId}/links`),
+  createFindingJiraIssue: (
+    findingId: string,
+    input: { action: "create"; company_id: number; summary: string; description: string },
+  ) => post<FindingJiraLink>(`/jira/findings/${findingId}/links`, input),
+  linkFindingJiraIssue: (findingId: string, input: { action: "link"; company_id: number; issue_key: string }) =>
+    post<FindingJiraLink>(`/jira/findings/${findingId}/links`, input),
+  deleteFindingJiraLink: (findingId: string, linkId: number) =>
+    del<void>(`/jira/findings/${findingId}/links/${linkId}`),
 
   // ---- tasks ----
   tasks: (companyId: number | null = null) =>
@@ -978,6 +1027,7 @@ export const api = {
       severity?: Severity;
       status?: FindingStatus;
       report_state?: FindingReportState;
+      report?: string;
     },
   ) => patch<Finding>(`/exploration/findings/${id}`, fields),
   // Delete a vulnerability: removes the findings record + the source exploration node (gone from the findings list, the task findings tab, and the exploration graph together).

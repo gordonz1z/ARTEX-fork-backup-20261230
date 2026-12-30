@@ -237,6 +237,17 @@ func (d *DB) DisableUser(id int64) (ok bool, err error) {
 	return true, tx.Commit()
 }
 
+// EnableUser clears disabled_at. Existing revoked sessions stay revoked; the
+// user signs in again to create a new session.
+func (d *DB) EnableUser(id int64) (bool, error) {
+	res, err := d.Exec(`UPDATE users SET disabled_at=NULL, updated_at=now() WHERE id=$1`, id)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
 // LinkIdentity links the account subject at identity provider providerID to
 // the user. An identity belongs to one user only: linking one that is already
 // linked, to this user or another, returns ErrIdentityLinked. Callers must
