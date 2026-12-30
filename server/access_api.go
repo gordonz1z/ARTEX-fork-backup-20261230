@@ -51,6 +51,15 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	if users == nil {
+		users = []map[string]any{}
+	}
+	if roles == nil {
+		roles = []db.Role{}
+	}
+	if companies == nil {
+		companies = []*db.CompanyWithScope{}
+	}
 	writeJSON(w, 200, map[string]any{"users": users, "roles": roles, "companies": companies, "permissions": companyPermissions})
 }
 

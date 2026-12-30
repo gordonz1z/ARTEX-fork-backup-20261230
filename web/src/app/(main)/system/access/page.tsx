@@ -58,12 +58,12 @@ export default function AccessPage() {
   const load = React.useCallback(async () => {
     try {
       const [access, jiraConfig] = await Promise.all([api.accessOverview(), api.jiraConfig()]);
-      setUsers(access.users);
-      setRoles(access.roles);
-      setCompanies(access.companies);
+      setUsers(access.users ?? []);
+      setRoles(access.roles ?? []);
+      setCompanies(access.companies ?? []);
       setPermissions(access.permissions);
       setJira({ ...jiraConfig });
-      setCompanyId((current) => current ?? access.companies[0]?.id ?? null);
+      setCompanyId((current) => current ?? access.companies?.[0]?.id ?? null);
     } catch (error) {
       showRequestError(error);
     }
